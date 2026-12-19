@@ -445,7 +445,16 @@ runs:
           stage="$(mktemp -d "${cache_base}/.${target}.XXXXXX")"
           chmod 0755 "$stage"
           if [ "$ext" = "zip" ]; then
-            unzip -q -o "${tmp}/${asset}" -d "$stage"
+            # Windows runner images no longer always have unzip
+            # (actions/runner-images#15504); 7z is there. Run from inside
+            # the stage, so no path in an option needs converting for 7z.exe.
+            if command -v unzip >/dev/null 2>&1; then
+              unzip -q -o "${tmp}/${asset}" -d "$stage"
+            elif command -v 7z >/dev/null 2>&1; then
+              (cd "$stage" && 7z x "${tmp}/${asset}" -y -bso0 -bsp0)
+            else
+              fail "neither unzip nor 7z is available to extract ${asset}"
+            fi
           else
             tar -xzf "${tmp}/${asset}" -C "$stage"
           fi
